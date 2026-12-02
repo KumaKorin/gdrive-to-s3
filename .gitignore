@@ -1,0 +1,9 @@
+.env
+config.toml
+data/
+tmp/
+dist/
+*.db
+*.db-shm
+*.db-wal
+token.json

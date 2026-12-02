@@ -1,0 +1,8 @@
+.git
+.env
+config.toml
+data/
+tmp/
+dist/
+README.md
+docker-compose.yml

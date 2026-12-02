@@ -1,0 +1,54 @@
+# gdrive-s3 配置文件（TOML 格式）
+# 复制为 config.toml 后修改；启动时默认自动加载 ./config.toml 或 /data/config.toml
+# 也可以通过 `gdrive-s3 -c /path/to/config.toml serve` 指定路径
+
+[server]
+# HTTP 服务监听地址
+listen = ":9000"
+# 日志级别：debug | info | warn | error
+log_level = "info"
+
+[s3]
+# 自定义 S3 访问凭证（填到 Cloudreve v4 的 S3 存储策略里）
+access_key = "change-me-access-key"
+secret_key = "change-me-super-secret-key"
+region = "us-east-1"
+
+# 可选：填写固定 Bucket 名（如 "anime"）时，直接映射到下方 root_folder_id；
+# 留空 "" 则启用多 Bucket 模式（root_folder_id 下每个一级文件夹对应一个 Bucket）
+bucket = "anime"
+auto_create_bucket = true
+
+# 默认允许跨域（在 Cloudreve v4 后台点“配置跨域策略”后会自动保存并覆盖）
+cors_allowed_origins = ["*"]
+
+[gdrive]
+# Google Cloud Console OAuth2「桌面应用」凭证（务必自建，避免公共配额限流）
+client_id = "your-client-id.apps.googleusercontent.com"
+client_secret = "your-client-secret"
+redirect_uri = "http://127.0.0.1:8787/callback"
+
+# Google Drive 根目录 ID："root" 表示整个云端硬盘，或填某个文件夹 URL 末尾的 ID
+root_folder_id = "root"
+
+# 删除文件时是否移入回收站（false = 直接彻底删除以立刻释放 5TB 空间）
+use_trash = false
+
+[storage]
+# 持久化数据目录（存放 token.json 与 state.db）
+data_dir = "/data"
+# 临时分片缓冲目录
+temp_dir = "/tmp/gdrive-s3"
+
+# 临时磁盘缓冲配额（20G 临时盘推荐软限 16G / 硬限 18G，边收边推、推完即删）
+temp_soft_limit = "16G"
+temp_hard_limit = "18G"
+
+# 废弃分片自动清理周期
+upload_part_ttl = "24h"
+# 路径 <-> Google Drive fileId 本地缓存时间（大幅降低 Drive API 查目录次数）
+path_cache_ttl = "5m"
+
+# 后台同时推往 Google Drive 的流并发数与单块推送大小（需为 256K 整数倍）
+flush_concurrency = 3
+flush_chunk_size = "8M"
