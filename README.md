@@ -1,4 +1,6 @@
-# gdrive-s3
+# gdrive-to-s3
+
+> 本项目由 **Google Antigravity (Gemini 4 Neon)** 设计与编写。
 
 专为 **Cloudreve v4 + Google Drive OAuth2 + 有限临时磁盘（≤20GB）** 场景打造的单二进制 Go S3 兼容网关，适合大文件/番剧归档。
 
