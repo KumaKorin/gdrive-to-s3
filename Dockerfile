@@ -7,7 +7,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-ARG VERSION=0.2.0
+ARG VERSION=0.2.1
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.Version=${VERSION}" -o /out/gdrive-s3 ./cmd/gdrive-s3
 
 FROM alpine:3.21

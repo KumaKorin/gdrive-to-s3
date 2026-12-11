@@ -210,7 +210,19 @@ func (s *Server) applyCORSHeaders(w http.ResponseWriter, r *http.Request, bucket
 							allowedMethods = strings.Join(methods, ", ")
 						}
 						if len(rule.AllowedHeaders) > 0 {
-							allowedHeaders = strings.Join(rule.AllowedHeaders, ", ")
+							hasWildcard := false
+							for _, h := range rule.AllowedHeaders {
+								if strings.TrimSpace(h) == "*" {
+									hasWildcard = true
+									break
+								}
+							}
+							if hasWildcard {
+								allowedHeaders = "*"
+							} else {
+								ah := mergeExposeHeaders(rule.AllowedHeaders, []string{"Range", "If-Range"})
+								allowedHeaders = strings.Join(ah, ", ")
+							}
 						}
 						// Always ensure ETag is exposed so Cloudreve multipart completion succeeds.
 						exp := mergeExposeHeaders(rule.ExposeHeaders, []string{"ETag", "Content-Length", "Content-Range", "Accept-Ranges"})

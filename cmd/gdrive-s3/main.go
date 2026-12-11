@@ -19,7 +19,7 @@ import (
 	"gdrive-s3/internal/uploader"
 )
 
-var Version = "0.2.0"
+var Version = "0.2.1"
 
 func main() {
 	cmd, configPath, err := parseCLIArgs(os.Args[1:])

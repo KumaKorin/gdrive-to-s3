@@ -89,6 +89,7 @@ func (s *Server) handleGetObject(w http.ResponseWriter, r *http.Request, bucket,
 	w.Header().Set("ETag", quoteETag(obj.ETag))
 	w.Header().Set("Last-Modified", obj.LastModified.UTC().Format(http.TimeFormat))
 	w.Header().Set("Accept-Ranges", "bytes")
+	w.Header().Set("X-Accel-Buffering", "no")
 	applyChecksumHeaders(w, r, obj)
 
 	// Apply S3 response-* query overrides (critical for Cloudreve v4 download filenames!).
@@ -108,17 +109,22 @@ func (s *Server) handleGetObject(w http.ResponseWriter, r *http.Request, bucket,
 		w.Header().Set("Expires", v)
 	}
 
-	if cr := resp.Header.Get("Content-Range"); cr != "" {
+	cr := resp.Header.Get("Content-Range")
+	if cr != "" {
 		w.Header().Set("Content-Range", cr)
 	}
 	if resp.ContentLength >= 0 {
 		w.Header().Set("Content-Length", strconv.FormatInt(resp.ContentLength, 10))
+	} else if resp.StatusCode == http.StatusPartialContent {
+		if cl, ok := contentLengthFromRange(cr); ok {
+			w.Header().Set("Content-Length", strconv.FormatInt(cl, 10))
+		}
 	} else if resp.StatusCode == http.StatusOK {
 		w.Header().Set("Content-Length", strconv.FormatInt(obj.Size, 10))
 	}
 
 	w.WriteHeader(resp.StatusCode)
-	_, _ = io.Copy(w, resp.Body)
+	streamCopy(w, resp.Body)
 }
 
 func (s *Server) handlePutObject(w http.ResponseWriter, r *http.Request, bucket, key, reqID string) {
@@ -353,4 +359,50 @@ func parseCopySource(raw string) (bucket, key string, err error) {
 		return "", "", fmt.Errorf("invalid x-amz-copy-source %q", raw)
 	}
 	return b, k, nil
+}
+
+// contentLengthFromRange parses a Content-Range header such as "bytes 0-1048575/2000000"
+// or "bytes 100-199/*" and returns the exact byte length (end - start + 1).
+func contentLengthFromRange(cr string) (int64, bool) {
+	cr = strings.TrimSpace(cr)
+	if !strings.HasPrefix(strings.ToLower(cr), "bytes ") {
+		return 0, false
+	}
+	spec := strings.TrimSpace(cr[len("bytes "):])
+	if slash := strings.IndexByte(spec, '/'); slash >= 0 {
+		spec = spec[:slash]
+	}
+	dash := strings.IndexByte(spec, '-')
+	if dash <= 0 || dash >= len(spec)-1 {
+		return 0, false
+	}
+	start, err1 := strconv.ParseInt(spec[:dash], 10, 64)
+	end, err2 := strconv.ParseInt(spec[dash+1:], 10, 64)
+	if err1 != nil || err2 != nil || start < 0 || end < start {
+		return 0, false
+	}
+	return end - start + 1, true
+}
+
+// streamCopy streams src to w using a 64 KiB buffer and flushes the initial chunk
+// (and any small read) immediately so players receive 206 headers and video metadata without buffering lag.
+func streamCopy(w http.ResponseWriter, src io.Reader) {
+	flusher, canFlush := w.(http.Flusher)
+	buf := make([]byte, 64*1024)
+	flushedFirst := false
+	for {
+		n, readErr := src.Read(buf)
+		if n > 0 {
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return
+			}
+			if canFlush && (!flushedFirst || n < len(buf)) {
+				flusher.Flush()
+				flushedFirst = true
+			}
+		}
+		if readErr != nil {
+			return
+		}
+	}
 }

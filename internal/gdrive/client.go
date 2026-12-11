@@ -66,9 +66,14 @@ type Client struct {
 func NewClient(cfg *config.Config, tokenSrc oauth2.TokenSource, httpClient *http.Client) *Client {
 	if httpClient == nil {
 		transport := &http.Transport{
-			MaxIdleConns:        100,
-			MaxIdleConnsPerHost: 32,
-			IdleConnTimeout:     90 * time.Second,
+			Proxy:                 http.ProxyFromEnvironment,
+			DisableCompression:    true,
+			ForceAttemptHTTP2:     true,
+			MaxIdleConns:          100,
+			MaxIdleConnsPerHost:   32,
+			IdleConnTimeout:       90 * time.Second,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ResponseHeaderTimeout: 30 * time.Second,
 		}
 		httpClient = &http.Client{
 			Transport: transport,
@@ -291,7 +296,7 @@ func (c *Client) CreateFolder(ctx context.Context, parentID, name string) (*File
 
 // Download opens a streaming download for fileID, optionally passing an HTTP Range header.
 func (c *Client) Download(ctx context.Context, fileID, rangeHeader string) (*http.Response, error) {
-	endpoint := fmt.Sprintf("%s/files/%s?alt=media&supportsAllDrives=true", c.apiBase, url.PathEscape(fileID))
+	endpoint := fmt.Sprintf("%s/files/%s?alt=media&supportsAllDrives=true&acknowledgeAbuse=true", c.apiBase, url.PathEscape(fileID))
 	resp, err := c.doWithRetry(ctx, func() (*http.Request, error) {
 		req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 		if err != nil {
